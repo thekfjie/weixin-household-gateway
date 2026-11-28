@@ -245,7 +245,7 @@ tsc -p apps/server/tsconfig.json
 node dist/apps/server/doctor.js --acp-session
 node dist/apps/server/configure-codex.js --apply
 node dist/apps/server/setup.js family --force
-node dist/apps/server/backup.js
+node dist/apps/server/backup.js --describe
 ```
 
 ## 运维
@@ -264,12 +264,29 @@ node dist/apps/server/configure-codex.js --apply
 sudo systemctl restart weixin-household-gateway
 ```
 
-备份和恢复：
+数据恢复：
 
 ```bash
-node dist/apps/server/backup.js
+node dist/apps/server/backup.js --check
+node dist/apps/server/backup.js --out /私有工作目录/新目录
+node dist/apps/server/backup.js --verify /私有工作目录/新目录
 node dist/apps/server/backup.js --restore /path/to/backup --yes
 ```
+
+SQLite 快照保留账号、会话、消息、轮询游标、附件记录和业务配置。恢复包还包含应用环境文件、安装状态与数据库结构说明（如源文件存在）。待发送或正在发送的附件完成后可重试。Codex 凭据由对应账号配置管理。
+
+每个会话的成品存入 `DATA_DIR/outbox/<session>/deliverables/`，应用导出时会收录该目录。历史成品或不可替代的原始任务输入可在 `DATA_DIR/retained-artifacts.json` 登记，文件留在原工作区。示例如下。
+
+```json
+[
+  {"category":"outputs","file":"outbox/previous-report.pdf"},
+  {"category":"inputs","file":"inbox/session/user-dataset.csv"}
+]
+```
+
+`backup --check` 会列出实际收录的产物。导出包按 `inputs/` 和 `outputs/` 分类，恢复时回到原相对路径。中转下载、未登记的历史附件原件和普通会话工作文件留在业务工作区。
+
+恢复新格式时，将 `DATA_DIR` 指向隔离的空目录，再执行恢复。包内 `config/gateway.env` 按恢复实例地址和工作目录调整后放回应用目录。先验证包和 SQLite 状态，再连接微信或 Codex。旧目录格式仍可用原恢复命令。
 
 卸载：
 

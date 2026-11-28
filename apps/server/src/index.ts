@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import { loadConfig } from "./config/index.js";
 import {
   closeServer,
@@ -8,16 +7,11 @@ import {
   LoginManager,
 } from "./http/index.js";
 import { AppDatabase, SQLITE_SCHEMA } from "./storage/index.js";
+import { gatewayDataPaths } from "./storage/paths.js";
 import { WechatWorker } from "./transport/index.js";
 
 function ensureDirectory(target: string): void {
   fs.mkdirSync(target, { recursive: true });
-}
-
-function writeSchemaSnapshot(dataDir: string): string {
-  const outputPath = path.join(dataDir, "schema.sql");
-  fs.writeFileSync(outputPath, SQLITE_SCHEMA, "utf8");
-  return outputPath;
 }
 
 async function bootstrap(): Promise<void> {
@@ -29,12 +23,11 @@ async function bootstrap(): Promise<void> {
     ensureDirectory(directory);
   }
 
-  const database = new AppDatabase(
-    path.join(config.server.dataDir, "weixin-household-gateway.sqlite"),
-  );
+  const paths = gatewayDataPaths(config.server.dataDir);
+  const database = new AppDatabase(paths.database);
   database.initialize();
   const startedAt = new Date().toISOString();
-  const schemaPath = writeSchemaSnapshot(config.server.dataDir);
+  fs.writeFileSync(paths.schema, SQLITE_SCHEMA, "utf8");
 
   const loginManager = new LoginManager(config, database);
   const worker = new WechatWorker({
@@ -48,7 +41,7 @@ async function bootstrap(): Promise<void> {
   console.log(`[bootstrap] timezone: ${config.server.timezone}`);
   console.log(`[bootstrap] data dir: ${config.server.dataDir}`);
   console.log(`[bootstrap] db file: ${database.getFilePath()}`);
-  console.log(`[bootstrap] schema snapshot: ${schemaPath}`);
+  console.log(`[bootstrap] schema snapshot: ${paths.schema}`);
   console.log(`[bootstrap] worker accounts: ${database.listAccounts().length}`);
   console.log(
     `[bootstrap] admin workspace: ${config.codex.admin.workspace}`,

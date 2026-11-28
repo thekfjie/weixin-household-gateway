@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig } from "./config/index.js";
+import { deliveryDirectory, retainedArtifacts } from "./storage/artifacts.js";
+import { checkDatabase, exportRecovery, recoverySources, restoreRecovery, verifyRecovery } from "./storage/recovery.js";
 
 function timestamp(): string {
   return new Date().toISOString().replace(/[:.]/g, "-");
@@ -77,12 +79,38 @@ function restoreBackup(sourceDir: string, dataDir: string): void {
   console.log("请确认文件权限属于服务用户，然后重启 systemd 服务。");
 }
 
-function run(): void {
+async function run(): Promise<void> {
   const config = loadConfig();
   const dataDir = config.server.dataDir;
+  const sources = recoverySources(dataDir);
+  if (process.argv.includes("--describe") || process.argv.includes("--check")) {
+    const checked = process.argv.includes("--check");
+    console.log(JSON.stringify({
+      ...sources,
+      deliverables: `outbox/<session>/${deliveryDirectory}`,
+      ...(checked && {
+        data: checkDatabase(sources.database),
+        artifacts: retainedArtifacts(sources.dataDir, sources.artifactRegistry).files.map(([name]) => name),
+      }),
+    }));
+    return;
+  }
+  const verifyIndex = process.argv.indexOf("--verify");
+  if (verifyIndex >= 0) {
+    const source = process.argv[verifyIndex + 1];
+    if (!source) throw new Error("--verify requires a recovery directory");
+    const manifest = await verifyRecovery(path.resolve(source));
+    console.log(JSON.stringify({ verified: true, data: manifest.data }));
+    return;
+  }
   const restoreDir = parseRestoreDir();
   if (restoreDir) {
-    restoreBackup(restoreDir, dataDir);
+    if (fs.existsSync(path.join(restoreDir, "manifest.json"))) {
+      await restoreRecovery(restoreDir, dataDir);
+      console.log("恢复完成，请在该实例配套的环境文件中核对 DATA_DIR 与配置后启动。");
+    } else {
+      restoreBackup(restoreDir, dataDir);
+    }
     return;
   }
 
@@ -92,27 +120,12 @@ function run(): void {
     throw new Error(`Data directory does not exist: ${dataDir}`);
   }
 
-  fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-  copyRecursive(dataDir, backupDir, path.join(dataDir, "backups"));
-  fs.writeFileSync(
-    path.join(backupDir, "README.txt"),
-    [
-      "weixin-household-gateway data backup",
-      `created_at=${new Date().toISOString()}`,
-      `source=${dataDir}`,
-      "",
-      "This backup copies the data directory only.",
-      "It does not copy /opt/weixin-household-gateway/.env or ~/.codex credentials.",
-    ].join("\n"),
-    "utf8",
-  );
-
+  fs.mkdirSync(path.dirname(backupDir), { recursive: true, mode: 0o700 });
+  await exportRecovery(sources, backupDir);
   console.log(`备份完成：${backupDir}`);
 }
 
-try {
-  run();
-} catch (error) {
+void run().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
-}
+});
