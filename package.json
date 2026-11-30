@@ -17,6 +17,7 @@
     "accounts": "node dist/apps/server/accounts.js",
     "doctor": "node dist/apps/server/doctor.js",
     "compat:codex": "node dist/apps/server/codex-compat-regression.js",
+    "session:data": "node dist/apps/server/session-data.js",
     "backup": "node dist/apps/server/backup.js",
     "codex:configure": "node dist/apps/server/configure-codex.js",
     "codex:api-wrapper": "node dist/apps/server/codex-api-wrapper.js",

@@ -250,6 +250,19 @@ node dist/apps/server/backup.js --describe
 
 ## 运维
 
+### 按会话查看和导出
+
+在网关项目目录运行 `pnpm session:data list` 可以列出会话 ID、最近活动时间、消息数及已留存文件。按单个会话和类型导出：
+
+```sh
+pnpm session:data list --session "$SESSION_ID"
+pnpm session:data export --session "$SESSION_ID" --type conversation --type outputs --out "$HOME/session-export"
+```
+
+`--session` 省略时选择所有会话。`--type` 可重复，支持 `conversation`（对话、摘要、记忆、附件记录）、`inputs`（登记保留的原件）和 `outputs`（登记成品及各会话 deliverables 目录）。全部导出时也保留暂时无法确认所属会话的登记文件，其会话在清单中为 `null`。清单中的 `readable` 表示执行命令的用户能否读取原件。若旧成品由其他系统账号私有保存，可只选择会话记录，或由有读取权限的管理员导出这些成品。输出目录须在数据目录外且尚未存在。打开 `manifest.json` 可查看会话与文件的对应关系，`conversations.jsonl` 每行一段完整会话。实例迁移继续使用项目的恢复命令。
+
+完整实例的 SQLite 保留微信账号授权、联系人、会话上下文及轮询游标；网关环境文件放在私有恢复包的 `config/gateway.env`。执行 `--restore` 后，先把这份文件以服务用户可读的 0600 权限安装到部署目录的 `.env`，核对 `DATA_DIR`。若使用共享 CC Switch，恢复对应的服务及提供方配置后再启用该路由。按会话导出只选择上述会话字段和已登记成品。
+
 ```bash
 sudo systemctl status weixin-household-gateway
 journalctl -u weixin-household-gateway -f
