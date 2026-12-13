@@ -162,7 +162,13 @@ export async function restoreRecovery(directory: string, dataDir: string): Promi
     if (artifact) {
       copyRetainedArtifact(path.join(directory, name), path.join(dataDir, ...artifact));
     } else if (name.startsWith("data/")) {
-      fs.copyFileSync(path.join(directory, name), path.join(dataDir, path.basename(name)), fs.constants.COPYFILE_EXCL);
+      const target = path.join(dataDir, path.basename(name));
+      fs.copyFileSync(path.join(directory, name), target, fs.constants.COPYFILE_EXCL);
+      fs.chmodSync(target, 0o600);
+    } else if (name === CONFIG) {
+      const target = path.join(dataDir, "gateway.env");
+      fs.copyFileSync(path.join(directory, name), target, fs.constants.COPYFILE_EXCL);
+      fs.chmodSync(target, 0o600);
     }
   }
 }
